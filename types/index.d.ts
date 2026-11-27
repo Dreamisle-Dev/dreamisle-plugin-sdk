@@ -288,6 +288,15 @@ export interface MusicSourceMethods {
     opts: { quality: AudioQuality; signal?: AbortSignal }
   ): Promise<StreamSource>;
   getCover?(track: PluginTrack, opts: { signal?: AbortSignal }): Promise<CoverSource | null>;
+  matchCover?(
+    query: {
+      title: string;
+      artist: string;
+      album?: string | null;
+      duration?: number | null;
+    },
+    opts: { signal?: AbortSignal }
+  ): Promise<CoverSource | null>;
 }
 
 export interface LyricsProviderMethods {
