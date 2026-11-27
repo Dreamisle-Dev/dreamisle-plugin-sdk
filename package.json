@@ -1,0 +1,57 @@
+{
+  "name": "dreamisle-plugin-sdk",
+  "version": "0.1.0",
+  "description": "Plugin SDK, manifest/payload validators, URI utilities, and TypeScript definitions for the Dreamisle music player plugin ecosystem.",
+  "license": "MIT",
+  "author": "Dreamisle-Dev",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./src/index.js"
+    },
+    "./uri": {
+      "types": "./types/index.d.ts",
+      "import": "./src/uri.js"
+    },
+    "./validate": {
+      "types": "./types/index.d.ts",
+      "import": "./src/validate.js"
+    },
+    "./errors": {
+      "types": "./types/index.d.ts",
+      "import": "./src/errors.js"
+    }
+  },
+  "types": "./types/index.d.ts",
+  "files": [
+    "src",
+    "types",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "dreamisle",
+    "plugin",
+    "sdk",
+    "music-player",
+    "electron",
+    "streaming",
+    "lyrics"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Dreameisle-Dev/dreamisle-plugin-sdk.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Dreameisle-Dev/dreamisle-plugin-sdk/issues"
+  },
+  "homepage": "https://github.com/Dreameisle-Dev/dreamisle-plugin-sdk#readme"
+}
