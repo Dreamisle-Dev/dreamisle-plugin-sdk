@@ -1,0 +1,49 @@
+{
+  "apiVersion": 1,
+  "id": "dreamisle-demo-source",
+  "name": "Dreamisle Demo Source",
+  "version": "1.0.0",
+  "author": "Dreamisle",
+  "description": "Reference plugin demonstrating music-source, lyrics-provider (with local fallback), auth (QR & form), and lifecycle hooks.",
+  "entry": "index.js",
+  "capabilities": ["music-source", "lyrics-provider", "auth", "lifecycle"],
+  "permissions": {
+    "network": ["127.0.0.1", "localhost"],
+    "allowLocalNetwork": true,
+    "secrets": true
+  },
+  "configSchema": [
+    {
+      "key": "serverUrl",
+      "type": "string",
+      "label": "Demo API Base URL",
+      "description": "Local HTTP server endpoint implementing the demo JSON/audio routes.",
+      "default": "http://127.0.0.1:43123",
+      "placeholder": "http://127.0.0.1:43123"
+    },
+    {
+      "key": "apiKey",
+      "type": "password",
+      "secret": true,
+      "label": "API Token (Encrypted)",
+      "description": "Optional token stored via Electron safeStorage."
+    },
+    {
+      "key": "enableLocalMatch",
+      "type": "boolean",
+      "label": "Match lyrics for local songs",
+      "description": "Allow this plugin to serve fallback lyrics when a local file has no embedded or .lrc lyrics.",
+      "default": true
+    },
+    {
+      "key": "formatPreference",
+      "type": "select",
+      "label": "Preferred Stream Format",
+      "default": "wav",
+      "options": [
+        { "value": "wav", "label": "Lossless WAV" },
+        { "value": "mp3", "label": "Standard Stream" }
+      ]
+    }
+  ]
+}

@@ -24,6 +24,10 @@ export default definePlugin({
 });
 ```
 
+## Example Plugin
+
+See [`examples/demo-music-plugin/`](./examples/demo-music-plugin/) for a complete runnable reference plugin covering `music-source`, `lyrics-provider` (including local track fallback matching), `auth` (QR + credential form), and `lifecycle` hooks.
+
 ## Testing
 
 ```bash

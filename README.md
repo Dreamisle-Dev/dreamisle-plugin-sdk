@@ -31,6 +31,10 @@ export default definePlugin({
 });
 ```
 
+## 示例插件
+
+完整可运行的参考插件位于 [`examples/demo-music-plugin/`](./examples/demo-music-plugin/)，涵盖 `music-source`、`lyrics-provider`（含本地无歌词在线匹配）、`auth`（扫码 + 表单登录）与 `lifecycle` 播放生命周期钩子。
+
 ## 测试
 
 ```bash
