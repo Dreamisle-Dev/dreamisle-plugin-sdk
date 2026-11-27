@@ -283,6 +283,7 @@ export interface MusicSourceMethods {
   ): Promise<{ playlist: PluginPlaylist; tracks: PageResult<PluginTrack> }>;
   getHomeSections?(opts: { signal?: AbortSignal }): Promise<BrowseSection[]>;
   getUserPlaylists?(opts: { signal?: AbortSignal }): Promise<PluginPlaylist[]>;
+  getUserAlbums?(opts: { signal?: AbortSignal }): Promise<PluginAlbum[]>;
   resolveStream(
     track: PluginTrack,
     opts: { quality: AudioQuality; signal?: AbortSignal }
