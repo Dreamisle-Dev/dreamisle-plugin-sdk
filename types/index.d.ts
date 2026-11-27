@@ -214,6 +214,7 @@ export interface HttpResponse {
   status: number;
   ok: boolean;
   headers: Record<string, string>;
+  setCookies: string[];
   text(): Promise<string>;
   json<T = unknown>(): Promise<T>;
   arrayBuffer(): Promise<ArrayBuffer>;
