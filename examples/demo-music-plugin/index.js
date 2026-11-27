@@ -136,11 +136,12 @@ export default definePlugin({
       return fetchJson('/api/user/playlists', { signal });
     },
 
-    async resolveStream(track, { quality = 'high', signal } = {}) {
+    async resolveStream(track, { quality, signal } = {}) {
       const cfg = await getConfigSnapshot();
       const baseUrl = normalizeBaseUrl(cfg.serverUrl);
+      const targetQuality = String(cfg.preferredQuality || quality || 'lossless');
       const qs = new URLSearchParams({
-        quality,
+        quality: targetQuality,
         format: String(cfg.formatPreference || 'wav'),
       });
       const data = await fetchJson(`/api/stream/${encodeURIComponent(track.id)}?${qs.toString()}`, {
@@ -155,7 +156,7 @@ export default definePlugin({
           ...(data.headers || {}),
         },
         mimeType: data.mimeType || 'audio/wav',
-        quality: data.quality || quality,
+        quality: data.quality || targetQuality,
         bitrate: data.bitrate || 1411,
         sampleRate: data.sampleRate || 44100,
         bitsPerSample: data.bitsPerSample || 16,

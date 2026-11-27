@@ -29,6 +29,19 @@
       "description": "Optional token stored via Electron safeStorage."
     },
     {
+      "key": "preferredQuality",
+      "type": "select",
+      "label": "Preferred Audio Quality",
+      "description": "Quality tier requested by this source plugin when resolving audio streams.",
+      "default": "lossless",
+      "options": [
+        { "value": "standard", "label": "Standard" },
+        { "value": "high", "label": "High" },
+        { "value": "lossless", "label": "Lossless" },
+        { "value": "hires", "label": "Hi-Res" }
+      ]
+    },
+    {
       "key": "enableLocalMatch",
       "type": "boolean",
       "label": "Match lyrics for local songs",
