@@ -6,19 +6,31 @@ Official zero-dependency ESM SDK for the Dreamisle music player plugin ecosystem
 
 ## Table of Contents
 
-- [1. Architecture & Security Model](#1-architecture--security-model)
-- [2. Quick Start & Installation](#2-quick-start--installation)
-- [3. `manifest.json` Reference](#3-manifestjson-reference)
-  - [3.1 Core Fields](#31-core-fields)
-  - [3.2 Capabilities](#32-capabilities)
-  - [3.3 Granular Permissions](#33-granular-permissions)
-  - [3.4 Config Schema](#34-config-schema)
-  - [3.5 Static Contributions](#35-static-contributions)
-- [4. `PluginContext` (`ctx`) API Reference](#4-plugincontext-ctx-api-reference)
-- [5. Plugin Contract (`definePlugin`)](#5-plugin-contract-defineplugin)
-- [6. Practical Examples](#6-practical-examples)
-- [7. Utilities, Validators & Error Codes](#7-utilities-validators--error-codes)
-- [8. Best Practices](#8-best-practices)
+- [dreamisle-plugin-sdk](#dreamisle-plugin-sdk)
+  - [Table of Contents](#table-of-contents)
+  - [1. Architecture \& Security Model](#1-architecture--security-model)
+  - [2. Quick Start \& Installation](#2-quick-start--installation)
+    - [Minimal Directory Layout](#minimal-directory-layout)
+    - [Installing \& Debugging](#installing--debugging)
+  - [3. `manifest.json` Reference](#3-manifestjson-reference)
+    - [3.1 Core Fields](#31-core-fields)
+    - [3.2 Capabilities](#32-capabilities)
+    - [3.3 Granular Permissions](#33-granular-permissions)
+    - [3.4 Config Schema](#34-config-schema)
+    - [3.5 Static Contributions](#35-static-contributions)
+  - [4. `PluginContext` (`ctx`) API Reference](#4-plugincontext-ctx-api-reference)
+  - [5. Plugin Contract (`definePlugin`)](#5-plugin-contract-defineplugin)
+  - [6. Practical Examples](#6-practical-examples)
+    - [Lyrics Post-Processing (`lyrics-transformer`)](#lyrics-post-processing-lyrics-transformer)
+    - [Cross-Plugin Stream Fallback (`stream-fallback`)](#cross-plugin-stream-fallback-stream-fallback)
+    - [Guarded Auto-Skip Policy (`lifecycle` + `player-controller`)](#guarded-auto-skip-policy-lifecycle--player-controller)
+  - [7. Utilities, Validators \& Error Codes](#7-utilities-validators--error-codes)
+    - [Subpath Exports](#subpath-exports)
+    - [Unified URIs](#unified-uris)
+    - [Error Codes (`ERROR_CODES`)](#error-codes-error_codes)
+  - [8. Best Practices](#8-best-practices)
+  - [Testing](#testing)
+  - [License](#license)
 
 ---
 
@@ -101,7 +113,7 @@ export default definePlugin({
    - Re-selecting **Install folder** overwrites and restarts the plugin in place.
 3. Click **Logs** on the plugin card to inspect `ctx.logger.*` and `stderr` output (last 100 entries). Declared permissions are rendered directly on each card.
 
-See [`examples/demo-music-plugin/`](./examples/demo-music-plugin/) for a complete runnable reference plugin.
+See [`NetEaseMusic-Plugin`](https://github.com/HuanMeng-official/NetEaseMusic-Plugin) for a complete runnable reference plugin.
 
 ---
 

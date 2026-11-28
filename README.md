@@ -105,7 +105,7 @@ export default definePlugin({
    - 修改本地插件源码后，重新点击 **安装文件夹** 覆盖安装即可热重启生效。
 3. 在插件卡片中点击 **日志** 可实时查看 `ctx.logger.*` 与 `stderr` 输出（保留最近 100 条）；权限栏会自动展示当前插件声明的所有权限。
 
-完整在线音源参考实现位于 [`examples/demo-music-plugin/`](./examples/demo-music-plugin/)。
+完整在线音源参考实现位于 [`NetEaseMusic-Plugin`](https://github.com/HuanMeng-official/NetEaseMusic-Plugin)。
 
 ---
 
