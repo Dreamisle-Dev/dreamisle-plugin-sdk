@@ -2,6 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import definePlugin, {
   API_VERSION,
+  CAPABILITIES,
+  PERMISSION_FLAGS,
   PluginError,
   deserializePluginError,
   formatMediaUrl,
@@ -12,7 +14,12 @@ import definePlugin, {
   serializePluginError,
   validateAuthAccount,
   validateBrowseSection,
+  validateCommand,
+  validateContextMenuItem,
   validateCoverSource,
+  validateDetailPanel,
+  validateDrawerSection,
+  validateEqPreset,
   validateLyricsPayload,
   validateManifest,
   validateStreamSource,
@@ -160,5 +167,110 @@ describe('Manifest & payload validation', () => {
     const def = definePlugin({ activate() {} });
     assert.equal(typeof def.activate, 'function');
     assert.throws(() => definePlugin(null), TypeError);
+  });
+
+  it('keeps API_VERSION at 1 and validates expanded v1 capabilities, permissions, and contributions', () => {
+    assert.equal(API_VERSION, 1);
+    assert.ok(CAPABILITIES.includes('ui-extension'));
+    assert.ok(CAPABILITIES.includes('player-controller'));
+    assert.ok(CAPABILITIES.includes('lyrics-transformer'));
+    assert.ok(CAPABILITIES.includes('stream-fallback'));
+    assert.ok(CAPABILITIES.includes('audio-presets'));
+    assert.ok(PERMISSION_FLAGS.includes('playerControl'));
+    assert.ok(PERMISSION_FLAGS.includes('files'));
+
+    const res = validateManifest({
+      id: 'smart-dj',
+      name: 'Smart DJ',
+      version: '0.1.0',
+      apiVersion: 1,
+      entry: './index.js',
+      capabilities: ['player-controller', 'ui-extension', 'audio-presets'],
+      permissions: {
+        playerRead: true,
+        playerControl: true,
+        queueWrite: true,
+        libraryRead: true,
+        playlistsRead: true,
+        playlistsWrite: true,
+        ui: true,
+        files: true,
+      },
+      contributions: {
+        eqPresets: [
+          {
+            id: 'warm-studio',
+            name: 'Warm Studio',
+            gains: [2, 1.4, 0, -1, -0.5, 0, 1, 2, 1.6, 20],
+          },
+        ],
+        commands: [{ id: 'start-fm', label: 'Start FM', description: 'Queue recommendations' }],
+        contextMenu: [{ id: 'show-info', label: 'Track Info', when: 'plugin' }],
+      },
+    });
+    assert.equal(res.valid, true, res.errors.join('; '));
+    assert.deepEqual(res.value.permissions.network, []);
+    assert.equal(res.value.permissions.playerControl, true);
+    assert.equal(res.value.permissions.files, true);
+    assert.equal(res.value.permissions.secrets, false);
+    assert.deepEqual(res.value.contributions.eqPresets[0].gains, [
+      2, 1.5, 0, -1, -0.5, 0, 1, 2, 1.5, 12,
+    ]);
+    assert.equal(res.value.contributions.commands[0].id, 'start-fm');
+    assert.equal(res.value.contributions.contextMenu[0].when, 'plugin');
+  });
+
+  it('validates UI extension payloads and EQ presets strictly', () => {
+    assert.deepEqual(
+      validateContextMenuItem({ id: 'like', label: 'Like Track', when: 'own-plugin' }),
+      { id: 'like', label: 'Like Track', when: 'own-plugin', danger: false }
+    );
+    assert.equal(validateContextMenuItem({ id: 'bad id!', label: 'Oops' }), null);
+
+    const sec = validateDrawerSection({
+      id: 'my-lists',
+      title: 'My Lists',
+      items: [
+        { id: 'pl-1', title: 'Favorites', badge: '42' },
+        { id: 'pl-1', title: 'Duplicate ignored' },
+      ],
+    });
+    assert.equal(sec.items.length, 1);
+    assert.equal(sec.collapsible, true);
+
+    assert.deepEqual(validateCommand({ id: 'sync', label: 'Sync Now' }), {
+      id: 'sync',
+      label: 'Sync Now',
+    });
+
+    const panel = validateDetailPanel({
+      title: 'Hot Comments',
+      subtitle: 'Track A',
+      blocks: [
+        { type: 'text', text: 'Summary paragraph' },
+        { type: 'kv', items: [{ key: 'Bitrate', value: '960 kbps' }] },
+        {
+          type: 'list',
+          items: [
+            { title: 'Alice', body: 'Great song!', meta: '120 likes', actionId: 'open-user' },
+          ],
+        },
+        {
+          type: 'tracks',
+          tracks: [{ id: 't1', title: 'Song 1', artist: 'Artist 1' }],
+        },
+      ],
+      actions: [{ id: 'refresh', label: 'Refresh', primary: true }],
+    });
+    assert.equal(panel.blocks.length, 4);
+    assert.equal(panel.actions.length, 1);
+
+    const eq = validateEqPreset({
+      id: 'airy',
+      name: 'Airy',
+      gains: [-20, -0.2, 0, 0, 0, 0, 0, 0, 0, 3.26],
+    });
+    assert.deepEqual(eq.gains, [-12, 0, 0, 0, 0, 0, 0, 0, 0, 3.5]);
+    assert.equal(validateEqPreset({ id: 'short', name: 'Bad', gains: [0, 1] }), null);
   });
 });

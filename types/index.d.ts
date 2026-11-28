@@ -3,9 +3,31 @@ export declare const PLUGIN_ID_REGEX: RegExp;
 export declare const TRACK_URI_SCHEME: 'dream-track:';
 export declare const MEDIA_URI_SCHEME: 'dream-media:';
 
-export type PluginCapability = 'music-source' | 'lyrics-provider' | 'auth' | 'lifecycle';
+export type PluginCapability =
+  | 'music-source'
+  | 'lyrics-provider'
+  | 'auth'
+  | 'lifecycle'
+  | 'player-controller'
+  | 'ui-extension'
+  | 'lyrics-transformer'
+  | 'stream-fallback'
+  | 'audio-presets';
 export type AudioQuality = 'standard' | 'high' | 'lossless' | 'hires';
 export type ConfigFieldType = 'string' | 'password' | 'textarea' | 'number' | 'boolean' | 'select';
+export type ContextMenuScope = 'all' | 'local' | 'plugin' | 'own-plugin';
+export type PlayMode = 'loop' | 'one' | 'shuffle';
+export type PluginPermissionFlag =
+  | 'allowLocalNetwork'
+  | 'secrets'
+  | 'playerRead'
+  | 'playerControl'
+  | 'queueWrite'
+  | 'libraryRead'
+  | 'playlistsRead'
+  | 'playlistsWrite'
+  | 'ui'
+  | 'files';
 
 export type PluginErrorCode =
   | 'AUTH_REQUIRED'
@@ -22,6 +44,9 @@ export type PluginErrorCode =
   | 'INTERNAL_ERROR';
 
 export declare const CAPABILITIES: readonly PluginCapability[];
+export declare const PERMISSION_FLAGS: readonly PluginPermissionFlag[];
+export declare const CONTEXT_MENU_SCOPES: readonly ContextMenuScope[];
+export declare const PLAY_MODES: readonly PlayMode[];
 export declare const AUDIO_QUALITIES: readonly AudioQuality[];
 export declare const CONFIG_FIELD_TYPES: readonly ConfigFieldType[];
 export declare const ERROR_CODES: readonly PluginErrorCode[];
@@ -48,11 +73,93 @@ export interface ConfigFieldSchema {
 
 export interface PluginPermissions {
   /** Allowed host patterns, e.g. ['music.163.com', '*.music.126.net'] or ['*']. */
-  network: string[];
+  network?: string[];
   /** Explicit opt-in to access localhost / LAN hosts (e.g. Navidrome / Subsonic). */
   allowLocalNetwork?: boolean;
   /** Whether the plugin uses OS-encrypted secret storage (ctx.secrets). */
   secrets?: boolean;
+  /** Read current playback state and play queue (ctx.player.getState, ctx.queue.get). */
+  playerRead?: boolean;
+  /** Control playback (play, pause, toggle, next, prev, seek, volume, playMode). */
+  playerControl?: boolean;
+  /** Mutate play queue (playTracks, playTrack, insertNext, append, remove, clear). */
+  queueWrite?: boolean;
+  /** Read local library songs and playback statistics (ctx.library.*). */
+  libraryRead?: boolean;
+  /** Read Dreamisle user playlists (ctx.playlists.list). */
+  playlistsRead?: boolean;
+  /** Create, rename, delete, or modify Dreamisle user playlists (ctx.playlists.*). */
+  playlistsWrite?: boolean;
+  /** Register declarative UI contributions and show toasts or detail modals (ctx.ui.*). */
+  ui?: boolean;
+  /** Sandboxed file read/write inside the plugin's private files directory (ctx.files.*). */
+  files?: boolean;
+}
+
+export interface ContextMenuItem {
+  id: string;
+  label: string;
+  /** Restrict menu item visibility by track origin (default: 'all'). */
+  when?: ContextMenuScope;
+  danger?: boolean;
+}
+
+export interface DrawerSectionItem {
+  id: string;
+  title: string;
+  subtitle?: string;
+  badge?: string;
+  active?: boolean;
+}
+
+export interface DrawerSection {
+  id: string;
+  title: string;
+  collapsible?: boolean;
+  items: DrawerSectionItem[];
+}
+
+export interface PluginCommand {
+  id: string;
+  label: string;
+  description?: string;
+}
+
+export type DetailPanelBlock =
+  | { type: 'text'; heading?: string; text: string }
+  | { type: 'kv'; heading?: string; items: Array<{ key: string; value: string }> }
+  | {
+      type: 'list';
+      heading?: string;
+      items: Array<{
+        title: string;
+        subtitle?: string;
+        body?: string;
+        meta?: string;
+        actionId?: string;
+        actionPayload?: string;
+      }>;
+    }
+  | { type: 'tracks'; heading?: string; tracks: PluginTrack[] };
+
+export interface PluginDetailPanel {
+  title: string;
+  subtitle?: string;
+  blocks: DetailPanelBlock[];
+  actions?: Array<{ id: string; label: string; primary?: boolean }>;
+}
+
+export interface PluginEqPreset {
+  id: string;
+  name: string;
+  /** 10-band gain array (31Hz -> 16kHz), clamped to [-12, 12] in 0.5 dB steps. */
+  gains: [number, number, number, number, number, number, number, number, number, number];
+}
+
+export interface PluginManifestContributions {
+  eqPresets?: PluginEqPreset[];
+  commands?: PluginCommand[];
+  contextMenu?: ContextMenuItem[];
 }
 
 export interface PluginManifest {
@@ -67,6 +174,7 @@ export interface PluginManifest {
   capabilities: PluginCapability[];
   permissions: PluginPermissions;
   configSchema: ConfigFieldSchema[];
+  contributions?: PluginManifestContributions;
 }
 
 export interface PluginTrack {
@@ -113,8 +221,11 @@ export interface StreamSource {
   headers?: Record<string, string>;
   mimeType?: string;
   quality?: AudioQuality;
+  /** Audio bitrate in bits per second (bps), e.g. 320000 or 960000. */
   bitrate?: number;
+  /** Audio sample rate in Hz, e.g. 44100 or 96000. */
   sampleRate?: number;
+  /** Audio bit depth, e.g. 16 or 24. */
   bitsPerSample?: number;
   codec?: string;
   expiresAt?: number;
@@ -208,7 +319,68 @@ export interface PlaybackLifecycleHooks {
     kind: 'full' | 'loop';
     completedAt: number;
   }): void | Promise<void>;
+  onTrackError?(event: {
+    track: LifecycleTrackInfo;
+    error: SerializedPluginError;
+  }): void | Promise<void>;
 }
+
+export interface HostTrackSummary {
+  uri: string;
+  source: 'local' | 'plugin';
+  pluginId?: string;
+  trackId?: string;
+  title: string;
+  artist: string;
+  album?: string | null;
+  duration?: number | null;
+  bitrate?: number | null;
+  sampleRate?: number | null;
+  bitsPerSample?: number | null;
+  codec?: string | null;
+  artworkUrl?: string | null;
+}
+
+export interface PlayerStateSnapshot {
+  playing: boolean;
+  currentTimeSec: number;
+  durationSec: number;
+  volume: number;
+  playMode: PlayMode;
+  currentIndex: number;
+  queueLength: number;
+  track: HostTrackSummary | null;
+}
+
+export interface QueueSnapshot {
+  activeQueue: Record<string, unknown>;
+  sortMode: string;
+  currentIndex: number;
+  tracks: HostTrackSummary[];
+}
+
+export interface HostPlayStats {
+  plays: Record<string, { full: number; loop: number; lastPlayedAt?: number }>;
+  daily: Record<string, number>;
+  meta?: Record<string, unknown>;
+}
+
+export interface HostPlaylist {
+  id: string;
+  name: string;
+  createdAt: number;
+  songs: HostTrackSummary[];
+}
+
+export interface PluginFileEntry {
+  name: string;
+  path: string;
+  isDir: boolean;
+  size: number;
+  mtimeMs: number;
+}
+
+export type PluginTrackInput = string | { uri: string } | PluginTrack;
 
 export interface HttpResponse {
   status: number;
@@ -258,6 +430,60 @@ export interface PluginContext {
     warn(msg: string, meta?: unknown): void;
     error(msg: string, meta?: unknown): void;
   };
+  player: {
+    getState(): Promise<PlayerStateSnapshot>;
+    play(): Promise<void>;
+    pause(): Promise<void>;
+    toggle(): Promise<void>;
+    next(): Promise<void>;
+    prev(): Promise<void>;
+    seek(seconds: number): Promise<void>;
+    setVolume(volume: number): Promise<void>;
+    setPlayMode(mode: PlayMode): Promise<void>;
+  };
+  queue: {
+    get(): Promise<QueueSnapshot>;
+    playTracks(
+      tracks: PluginTrackInput[],
+      opts?: { startIndex?: number; queueId?: string; queueTitle?: string }
+    ): Promise<void>;
+    playTrack(track: PluginTrackInput): Promise<void>;
+    insertNext(track: PluginTrackInput): Promise<string>;
+    append(tracks: PluginTrackInput[]): Promise<number>;
+    remove(indexOrUri: number | string): Promise<boolean>;
+    clear(): Promise<void>;
+  };
+  library: {
+    getSongs(): Promise<HostTrackSummary[]>;
+    getStats(): Promise<HostPlayStats>;
+  };
+  playlists: {
+    list(): Promise<HostPlaylist[]>;
+    create(name?: string): Promise<HostPlaylist>;
+    rename(id: string, name: string): Promise<HostPlaylist | null>;
+    delete(id: string): Promise<boolean>;
+    addSong(
+      playlistId: string,
+      track: PluginTrackInput
+    ): Promise<{ ok: boolean; duplicate: boolean }>;
+    removeSong(playlistId: string, uri: string): Promise<boolean>;
+  };
+  ui: {
+    toast(message: string): Promise<void>;
+    showDetail(panel: PluginDetailPanel): Promise<void>;
+    setContextMenuItems(items: ContextMenuItem[]): Promise<void>;
+    setDrawerSections(sections: DrawerSection[]): Promise<void>;
+    setCommands(commands: PluginCommand[]): Promise<void>;
+    setEqPresets(presets: PluginEqPreset[]): Promise<void>;
+  };
+  files: {
+    readText(relPath: string): Promise<string | null>;
+    writeText(relPath: string, content: string): Promise<void>;
+    readBytes(relPath: string): Promise<Uint8Array | null>;
+    writeBytes(relPath: string, data: Uint8Array): Promise<void>;
+    delete(relPath: string): Promise<boolean>;
+    list(relDir?: string): Promise<PluginFileEntry[]>;
+  };
 }
 
 export interface MusicSourceMethods {
@@ -298,6 +524,15 @@ export interface MusicSourceMethods {
     },
     opts: { signal?: AbortSignal }
   ): Promise<CoverSource | null>;
+  resolveFallbackStream?(
+    track: LifecycleTrackInfo,
+    opts: {
+      failedPluginId: string;
+      errorCode: string;
+      quality: AudioQuality;
+      signal?: AbortSignal;
+    }
+  ): Promise<StreamSource | null>;
 }
 
 export interface LyricsProviderMethods {
@@ -311,6 +546,23 @@ export interface LyricsProviderMethods {
     },
     opts: { signal?: AbortSignal }
   ): Promise<LyricsPayload | null>;
+  transformLyrics?(
+    payload: LyricsPayload,
+    context: { track: LifecycleTrackInfo; signal?: AbortSignal }
+  ): Promise<LyricsPayload | null | undefined>;
+}
+
+export interface PluginUiHandlers {
+  onContextMenuAction?(event: {
+    actionId: string;
+    track: LifecycleTrackInfo;
+  }): void | Promise<void>;
+  onDrawerItemClick?(event: {
+    sectionId: string;
+    itemId: string;
+  }): void | Promise<void>;
+  onCommand?(event: { commandId: string }): void | Promise<void>;
+  onDetailAction?(event: { actionId: string; payload?: string }): void | Promise<void>;
 }
 
 export interface DreamislePlugin {
@@ -320,6 +572,7 @@ export interface DreamislePlugin {
   lyrics?: LyricsProviderMethods;
   auth?: AuthMethods;
   lifecycle?: PlaybackLifecycleHooks;
+  ui?: PluginUiHandlers;
 }
 
 export declare class PluginError extends Error {
@@ -367,5 +620,10 @@ export declare function validateCoverSource(raw: unknown): CoverSource | null;
 export declare function validateLyricsPayload(raw: unknown): LyricsPayload | null;
 export declare function validateBrowseSection(raw: unknown): BrowseSection | null;
 export declare function validateAuthAccount(raw: unknown): AuthAccount;
+export declare function validateContextMenuItem(raw: unknown): ContextMenuItem | null;
+export declare function validateDrawerSection(raw: unknown): DrawerSection | null;
+export declare function validateCommand(raw: unknown): PluginCommand | null;
+export declare function validateDetailPanel(raw: unknown): PluginDetailPanel | null;
+export declare function validateEqPreset(raw: unknown): PluginEqPreset | null;
 
 export default definePlugin;

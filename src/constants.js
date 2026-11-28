@@ -10,7 +10,29 @@ export const CAPABILITIES = Object.freeze([
   'lyrics-provider',
   'auth',
   'lifecycle',
+  'player-controller',
+  'ui-extension',
+  'lyrics-transformer',
+  'stream-fallback',
+  'audio-presets',
 ]);
+
+export const PERMISSION_FLAGS = Object.freeze([
+  'allowLocalNetwork',
+  'secrets',
+  'playerRead',
+  'playerControl',
+  'queueWrite',
+  'libraryRead',
+  'playlistsRead',
+  'playlistsWrite',
+  'ui',
+  'files',
+]);
+
+export const CONTEXT_MENU_SCOPES = Object.freeze(['all', 'local', 'plugin', 'own-plugin']);
+
+export const PLAY_MODES = Object.freeze(['loop', 'one', 'shuffle']);
 
 export const AUDIO_QUALITIES = Object.freeze(['standard', 'high', 'lossless', 'hires']);
 

@@ -8,8 +8,12 @@ Dreamisle 音乐播放器插件生态的官方零依赖 SDK，提供插件定义
 
 - **零依赖 ESM**：纯标准 JavaScript（Node.js >= 20），附带完整 `types/index.d.ts`。
 - **统一曲目 URI**：规范化生成与解析 `dream-track://<pluginId>/<trackId>` 与 `dream-media://audio/<pluginId>/<trackId>`。
-- **能力契约**：支持在线音源（`music-source`）、歌词源（`lyrics-provider`）、声明式账号登录（`auth`，含扫码与表单）以及播放生命周期钩子（`lifecycle`）。
-- **结构化错误**：`PluginError` 支持 `AUTH_REQUIRED`、`VIP_REQUIRED`、`GEO_BLOCKED`、`RATE_LIMITED` 等语义错误码，便于宿主做友好提示与自动切歌容错。
+- **可扩展能力契约（`apiVersion: 1`）**：
+  - 音源与歌词：`music-source`、`lyrics-provider`、`lyrics-transformer`（歌词后处理管线）、`stream-fallback`（跨插件流兜底换源）
+  - 账号与联动：`auth`（扫码 / 表单）、`lifecycle`（含 `onTrackChange` / `onPlaybackState` / `onTrackComplete` / `onTrackError`）
+  - 播控、界面与声学：`player-controller`、`ui-extension`（右键菜单 / 左抽屉分组 / 快捷命令 / 结构化详情弹层 / Toast）、`audio-presets`（声明式 10 段 EQ 预设）
+- **显式权限网关**：通过 `manifest.permissions` 精细声明 `network`、`allowLocalNetwork`、`secrets`、`playerRead`、`playerControl`、`queueWrite`、`libraryRead`、`playlistsRead`、`playlistsWrite`、`ui`、`files`（插件私有沙箱目录），未声明权限的调用由宿主拦截并返回 `PERMISSION_DENIED`。
+- **结构化错误**：`PluginError` 支持 `AUTH_REQUIRED`、`VIP_REQUIRED`、`GEO_BLOCKED`、`RATE_LIMITED`、`PERMISSION_DENIED` 等语义错误码。
 
 ## 快速上手
 

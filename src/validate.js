@@ -3,12 +3,15 @@ import {
   AUDIO_QUALITIES,
   CAPABILITIES,
   CONFIG_FIELD_TYPES,
+  CONTEXT_MENU_SCOPES,
 } from './constants.js';
 import { isValidPluginId, isValidTrackId } from './uri.js';
 
 const CAPABILITY_SET = new Set(CAPABILITIES);
 const QUALITY_SET = new Set(AUDIO_QUALITIES);
 const FIELD_TYPE_SET = new Set(CONFIG_FIELD_TYPES);
+const MENU_SCOPE_SET = new Set(CONTEXT_MENU_SCOPES);
+const SAFE_SLUG_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$/;
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const HOST_PATTERN_RE = /^(\*|\*\.[a-z0-9-]+(?:\.[a-z0-9-]+)+|[a-z0-9-]+(?:\.[a-z0-9-]+)*)$/i;
 
@@ -211,30 +214,107 @@ export function validateManifest(raw) {
   const configCheck = validateConfigSchema(raw.configSchema);
   if (!configCheck.valid) errors.push(...configCheck.errors);
 
+  let contributions;
+  if (raw.contributions !== undefined) {
+    if (!raw.contributions || typeof raw.contributions !== 'object' || Array.isArray(raw.contributions)) {
+      errors.push('contributions must be an object');
+    } else {
+      const normalizedContrib = {};
+      if (raw.contributions.eqPresets !== undefined) {
+        if (!Array.isArray(raw.contributions.eqPresets)) {
+          errors.push('contributions.eqPresets must be an array');
+        } else {
+          const eqPresets = [];
+          const seenEq = new Set();
+          for (let i = 0; i < raw.contributions.eqPresets.length && eqPresets.length < 32; i++) {
+            const p = validateEqPreset(raw.contributions.eqPresets[i]);
+            if (!p) {
+              errors.push(`contributions.eqPresets[${i}] is invalid`);
+            } else if (!seenEq.has(p.id)) {
+              seenEq.add(p.id);
+              eqPresets.push(p);
+            }
+          }
+          if (eqPresets.length > 0) normalizedContrib.eqPresets = eqPresets;
+        }
+      }
+      if (raw.contributions.commands !== undefined) {
+        if (!Array.isArray(raw.contributions.commands)) {
+          errors.push('contributions.commands must be an array');
+        } else {
+          const commands = [];
+          const seenCmd = new Set();
+          for (let i = 0; i < raw.contributions.commands.length && commands.length < 24; i++) {
+            const c = validateCommand(raw.contributions.commands[i]);
+            if (!c) {
+              errors.push(`contributions.commands[${i}] is invalid`);
+            } else if (!seenCmd.has(c.id)) {
+              seenCmd.add(c.id);
+              commands.push(c);
+            }
+          }
+          if (commands.length > 0) normalizedContrib.commands = commands;
+        }
+      }
+      if (raw.contributions.contextMenu !== undefined) {
+        if (!Array.isArray(raw.contributions.contextMenu)) {
+          errors.push('contributions.contextMenu must be an array');
+        } else {
+          const contextMenu = [];
+          const seenMenu = new Set();
+          for (let i = 0; i < raw.contributions.contextMenu.length && contextMenu.length < 24; i++) {
+            const item = validateContextMenuItem(raw.contributions.contextMenu[i]);
+            if (!item) {
+              errors.push(`contributions.contextMenu[${i}] is invalid`);
+            } else if (!seenMenu.has(item.id)) {
+              seenMenu.add(item.id);
+              contextMenu.push(item);
+            }
+          }
+          if (contextMenu.length > 0) normalizedContrib.contextMenu = contextMenu;
+        }
+      }
+      if (Object.keys(normalizedContrib).length > 0) {
+        contributions = normalizedContrib;
+      }
+    }
+  }
+
   if (errors.length > 0) {
     return { valid: false, errors, value: null };
   }
 
+  const manifestValue = {
+    id,
+    name,
+    version,
+    apiVersion: API_VERSION,
+    description: trimString(raw.description, 400),
+    author: trimString(raw.author, 100),
+    homepage: sanitizeHttpUrl(raw.homepage) || undefined,
+    entry,
+    capabilities,
+    permissions: {
+      network,
+      allowLocalNetwork: rawPerm.allowLocalNetwork === true,
+      secrets: rawPerm.secrets === true,
+      playerRead: rawPerm.playerRead === true,
+      playerControl: rawPerm.playerControl === true,
+      queueWrite: rawPerm.queueWrite === true,
+      libraryRead: rawPerm.libraryRead === true,
+      playlistsRead: rawPerm.playlistsRead === true,
+      playlistsWrite: rawPerm.playlistsWrite === true,
+      ui: rawPerm.ui === true,
+      files: rawPerm.files === true,
+    },
+    configSchema: configCheck.value,
+  };
+  if (contributions) manifestValue.contributions = contributions;
+
   return {
     valid: true,
     errors: [],
-    value: {
-      id,
-      name,
-      version,
-      apiVersion: API_VERSION,
-      description: trimString(raw.description, 400),
-      author: trimString(raw.author, 100),
-      homepage: sanitizeHttpUrl(raw.homepage) || undefined,
-      entry,
-      capabilities,
-      permissions: {
-        network,
-        allowLocalNetwork: rawPerm.allowLocalNetwork === true,
-        secrets: rawPerm.secrets === true,
-      },
-      configSchema: configCheck.value,
-    },
+    value: manifestValue,
   };
 }
 
@@ -412,4 +492,153 @@ export function validateAuthAccount(raw) {
     avatarUrl: sanitizeHttpUrl(raw.avatarUrl) || undefined,
     badge: sanitizeOptionalString(raw.badge, 40) || undefined,
   };
+}
+
+export function validateContextMenuItem(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const id = trimString(raw.id, 64);
+  const label = trimString(raw.label, 60);
+  if (!id || !SAFE_SLUG_RE.test(id) || !label) return null;
+  const when = MENU_SCOPE_SET.has(raw.when) ? raw.when : 'all';
+  return {
+    id,
+    label,
+    when,
+    danger: raw.danger === true,
+  };
+}
+
+export function validateDrawerSection(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const id = trimString(raw.id, 64);
+  const title = trimString(raw.title, 60);
+  if (!id || !SAFE_SLUG_RE.test(id) || !title || !Array.isArray(raw.items)) return null;
+  const items = [];
+  const seen = new Set();
+  for (const item of raw.items) {
+    if (items.length >= 100) break;
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const itemId = trimString(item.id, 128);
+    const itemTitle = trimString(item.title, 120);
+    if (!itemId || !itemTitle || seen.has(itemId)) continue;
+    seen.add(itemId);
+    const normalized = { id: itemId, title: itemTitle };
+    const subtitle = sanitizeOptionalString(item.subtitle, 120);
+    if (subtitle) normalized.subtitle = subtitle;
+    const badge = sanitizeOptionalString(item.badge, 24);
+    if (badge) normalized.badge = badge;
+    if (item.active === true) normalized.active = true;
+    items.push(normalized);
+  }
+  return {
+    id,
+    title,
+    collapsible: raw.collapsible !== false,
+    items,
+  };
+}
+
+export function validateCommand(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const id = trimString(raw.id, 64);
+  const label = trimString(raw.label, 60);
+  if (!id || !SAFE_SLUG_RE.test(id) || !label) return null;
+  const description = sanitizeOptionalString(raw.description, 200) || undefined;
+  return { id, label, ...(description ? { description } : {}) };
+}
+
+export function validateDetailPanel(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const title = trimString(raw.title, 160);
+  if (!title || !Array.isArray(raw.blocks)) return null;
+  const subtitle = sanitizeOptionalString(raw.subtitle, 240) || undefined;
+
+  const blocks = [];
+  for (const b of raw.blocks) {
+    if (blocks.length >= 100) break;
+    if (!b || typeof b !== 'object' || Array.isArray(b)) continue;
+    const heading = sanitizeOptionalString(b.heading, 120) || undefined;
+    if (b.type === 'text') {
+      const text = trimString(b.text, 4000);
+      if (!text) continue;
+      blocks.push({ type: 'text', ...(heading ? { heading } : {}), text });
+    } else if (b.type === 'kv' && Array.isArray(b.items)) {
+      const items = [];
+      for (const pair of b.items) {
+        if (items.length >= 40) break;
+        if (!pair || typeof pair !== 'object' || Array.isArray(pair)) continue;
+        const key = trimString(pair.key, 80);
+        const value = trimString(pair.value, 500);
+        if (key && value) items.push({ key, value });
+      }
+      if (items.length > 0) blocks.push({ type: 'kv', ...(heading ? { heading } : {}), items });
+    } else if (b.type === 'list' && Array.isArray(b.items)) {
+      const items = [];
+      for (const entry of b.items) {
+        if (items.length >= 100) break;
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+        const itemTitle = trimString(entry.title, 200);
+        if (!itemTitle) continue;
+        const norm = { title: itemTitle };
+        const sub = sanitizeOptionalString(entry.subtitle, 240);
+        if (sub) norm.subtitle = sub;
+        const body = sanitizeOptionalString(entry.body, 2000);
+        if (body) norm.body = body;
+        const meta = sanitizeOptionalString(entry.meta, 120);
+        if (meta) norm.meta = meta;
+        const actionId = trimString(entry.actionId, 64);
+        if (actionId && SAFE_SLUG_RE.test(actionId)) {
+          norm.actionId = actionId;
+          const payload = sanitizeOptionalString(entry.actionPayload, 256);
+          if (payload) norm.actionPayload = payload;
+        }
+        items.push(norm);
+      }
+      if (items.length > 0) blocks.push({ type: 'list', ...(heading ? { heading } : {}), items });
+    } else if (b.type === 'tracks' && Array.isArray(b.tracks)) {
+      const tracks = b.tracks.slice(0, 200).map(validateTrack).filter(Boolean);
+      if (tracks.length > 0) {
+        blocks.push({ type: 'tracks', ...(heading ? { heading } : {}), tracks });
+      }
+    }
+  }
+
+  let actions;
+  if (Array.isArray(raw.actions)) {
+    const validActions = [];
+    const seen = new Set();
+    for (const act of raw.actions) {
+      if (validActions.length >= 6) break;
+      if (!act || typeof act !== 'object' || Array.isArray(act)) continue;
+      const id = trimString(act.id, 64);
+      const label = trimString(act.label, 40);
+      if (!id || !SAFE_SLUG_RE.test(id) || !label || seen.has(id)) continue;
+      seen.add(id);
+      validActions.push({ id, label, primary: act.primary === true });
+    }
+    if (validActions.length > 0) actions = validActions;
+  }
+
+  return {
+    title,
+    ...(subtitle ? { subtitle } : {}),
+    blocks,
+    ...(actions ? { actions } : {}),
+  };
+}
+
+export function validateEqPreset(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const id = trimString(raw.id, 64);
+  const name = trimString(raw.name, 60);
+  if (!id || !SAFE_SLUG_RE.test(id) || !name) return null;
+  if (!Array.isArray(raw.gains) || raw.gains.length !== 10) return null;
+  const gains = [];
+  for (const g of raw.gains) {
+    if (typeof g !== 'number' || !Number.isFinite(g)) return null;
+    const clamped = Math.min(12, Math.max(-12, g));
+    const stepped = Math.round(clamped * 2) / 2;
+    gains.push(stepped === 0 ? 0 : stepped);
+  }
+  return { id, name, gains };
 }

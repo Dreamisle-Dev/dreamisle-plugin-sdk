@@ -4,6 +4,12 @@
 
 Zero-dependency official SDK for the Dreamisle music player plugin ecosystem: plugin contract helpers, manifest/payload validators, unified track URI utilities, typed errors, and full TypeScript declarations.
 
+## Capabilities & Permissions (`apiVersion: 1`)
+
+- **Capabilities**: `music-source`, `lyrics-provider`, `lyrics-transformer`, `stream-fallback`, `auth`, `lifecycle`, `player-controller`, `ui-extension`, `audio-presets`.
+- **Explicit Permissions (`manifest.permissions`)**: `network`, `allowLocalNetwork`, `secrets`, `playerRead`, `playerControl`, `queueWrite`, `libraryRead`, `playlistsRead`, `playlistsWrite`, `ui`, `files` (jailed per-plugin private files directory). Undeclared host RPC calls are rejected with `PERMISSION_DENIED`.
+- **Declarative UI Slots**: Context menu actions (`when: 'all' | 'local' | 'plugin' | 'own-plugin'`), collapsible left-drawer sections, plugin card commands, structured detail panels (`text`, `kv`, `list`, `tracks`), toasts, and 10-band EQ presets — all rendered natively by Dreamisle with zero renderer JS injection.
+
 ## Quick Start
 
 ```js
