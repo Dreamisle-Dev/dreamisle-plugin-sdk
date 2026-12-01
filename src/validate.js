@@ -297,6 +297,7 @@ export function validateManifest(raw) {
     permissions: {
       network,
       allowLocalNetwork: rawPerm.allowLocalNetwork === true,
+      allowInsecureHttp: rawPerm.allowInsecureHttp === true,
       secrets: rawPerm.secrets === true,
       playerRead: rawPerm.playerRead === true,
       playerControl: rawPerm.playerControl === true,

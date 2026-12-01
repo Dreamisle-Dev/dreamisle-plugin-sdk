@@ -19,6 +19,7 @@ export type ContextMenuScope = 'all' | 'local' | 'plugin' | 'own-plugin';
 export type PlayMode = 'loop' | 'one' | 'shuffle';
 export type PluginPermissionFlag =
   | 'allowLocalNetwork'
+  | 'allowInsecureHttp'
   | 'secrets'
   | 'playerRead'
   | 'playerControl'
@@ -74,8 +75,10 @@ export interface ConfigFieldSchema {
 export interface PluginPermissions {
   /** Allowed host patterns, e.g. ['music.163.com', '*.music.126.net'] or ['*']. */
   network?: string[];
-  /** Explicit opt-in to access localhost / LAN hosts (e.g. Navidrome / Subsonic). */
+  /** Explicit opt-in to access localhost / LAN hosts (e.g. Navidrome / Subsonic). Also permits http://. */
   allowLocalNetwork?: boolean;
+  /** Explicit opt-in to allow plaintext http:// requests on public hosts (defaults to HTTPS-only). */
+  allowInsecureHttp?: boolean;
   /** Whether the plugin uses OS-encrypted secret storage (ctx.secrets). */
   secrets?: boolean;
   /** Read current playback state and play queue (ctx.player.getState, ctx.queue.get). */

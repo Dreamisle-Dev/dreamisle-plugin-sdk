@@ -19,6 +19,7 @@ export const CAPABILITIES = Object.freeze([
 
 export const PERMISSION_FLAGS = Object.freeze([
   'allowLocalNetwork',
+  'allowInsecureHttp',
   'secrets',
   'playerRead',
   'playerControl',

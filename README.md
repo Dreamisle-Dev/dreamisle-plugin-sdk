@@ -29,7 +29,7 @@ Dreamisle 采用「**内核归本体，领域归插件，交互走契约**」的
 - **独立进程隔离**：每个已启用的插件运行在独立的 Electron `utilityProcess` 中；插件异常崩溃不会拖垮主界面，未启用插件时零进程开销。
 - **渲染器零注入**：插件不接触主窗口 DOM，也无法注入前端 JS；所有扩展 UI（右键菜单、左抽屉分组、快捷命令、结构化详情弹层、EQ 预设）均通过声明式 JSON 描述，由宿主统一按主题样式渲染。
 - **内置模块解析**：宿主在插件子进程内注册了 ESM 解析钩子，插件安装到用户目录后**无需附带 `node_modules`**，即可直接 `import { definePlugin, PluginError } from 'dreamisle-plugin-sdk'`。
-- **最小权限网关**：`ctx.http`、`ctx.secrets`、`ctx.player`、`ctx.queue`、`ctx.library`、`ctx.playlists`、`ctx.ui`、`ctx.files` 均在主进程做强校验。未在 `manifest.permissions` 中显式声明对应权限的调用会被直接拦截并返回 `PluginError('PERMISSION_DENIED')`。
+- **宿主 API 权限声明**：通过 `ctx.http`（默认仅允许 HTTPS，需 `allowInsecureHttp` 或 `allowLocalNetwork` 才放行明文 HTTP）、`ctx.secrets`、`ctx.player`、`ctx.queue`、`ctx.library`、`ctx.playlists`、`ctx.ui`、`ctx.files` 发起的宿主调用均在主进程按 `manifest.permissions` 校验，未声明的调用会返回 `PluginError('PERMISSION_DENIED')`。注意 `utilityProcess` 提供的是进程崩溃隔离与宿主 API 边界；插件入口运行在完整 Node.js 环境中，具备当前用户权限，应视为可信本地代码。
 - **自动清理**：插件停用、崩溃或卸载时，其注册的右键菜单、左抽屉分组、快捷命令与 EQ 预设会被宿主立即清空，不留任何界面残留。
 
 ---
