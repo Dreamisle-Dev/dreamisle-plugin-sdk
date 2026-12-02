@@ -12,6 +12,7 @@ import definePlugin, {
   parseMediaUrl,
   parseTrackUri,
   serializePluginError,
+  validateAlbum,
   validateAuthAccount,
   validateBrowseSection,
   validateCommand,
@@ -22,6 +23,7 @@ import definePlugin, {
   validateEqPreset,
   validateLyricsPayload,
   validateManifest,
+  validatePlaylist,
   validateStreamSource,
   validateTrack,
 } from '../src/index.js';
@@ -272,5 +274,90 @@ describe('Manifest & payload validation', () => {
     });
     assert.deepEqual(eq.gains, [-12, 0, 0, 0, 0, 0, 0, 0, 0, 3.5]);
     assert.equal(validateEqPreset({ id: 'short', name: 'Bad', gains: [0, 1] }), null);
+  });
+
+  it('enforces regression edge cases for URIs, manifest, payloads, lyrics, and error serialization', () => {
+    // parseMediaUrl ignores invalid quality values
+    assert.deepEqual(parseMediaUrl('dream-media://audio/subsonic/tr-42?q=invalid'), {
+      pluginId: 'subsonic',
+      trackId: 'tr-42',
+      quality: undefined,
+    });
+
+    // validateManifest allows IPv6 literals and double-dot filenames, rejects Array permissions
+    const okManifest = validateManifest({
+      id: 'lan-music',
+      name: 'LAN Music',
+      version: '1.0.0',
+      apiVersion: API_VERSION,
+      entry: './dist/foo..bar.js',
+      capabilities: ['music-source'],
+      permissions: {
+        network: ['::1', '[fe80::1]', '2001:db8::1'],
+        allowLocalNetwork: true,
+      },
+    });
+    assert.equal(okManifest.valid, true, okManifest.errors.join('; '));
+    assert.deepEqual(okManifest.value.permissions.network, ['::1', 'fe80::1', '2001:db8::1']);
+
+    const badPermManifest = validateManifest({
+      id: 'bad-perm',
+      name: 'Bad Perm',
+      version: '1.0.0',
+      apiVersion: API_VERSION,
+      entry: './index.js',
+      capabilities: ['music-source'],
+      permissions: ['not-an-object'],
+    });
+    assert.equal(badPermManifest.valid, false);
+    assert.ok(badPermManifest.errors.some((e) => e.includes('permissions')));
+
+    const badTraversalManifest = validateManifest({
+      id: 'bad-entry',
+      name: 'Bad Entry',
+      version: '1.0.0',
+      apiVersion: API_VERSION,
+      entry: 'a/../b.js',
+      capabilities: ['music-source'],
+    });
+    assert.equal(badTraversalManifest.valid, false);
+
+    // validateTrack/Album/Playlist reject non-string/non-number IDs like {}
+    assert.equal(validateTrack({ id: {}, title: 'Track' }), null);
+    assert.equal(validateAlbum({ id: {}, title: 'Album' }), null);
+    assert.equal(validatePlaylist({ id: {}, title: 'Playlist' }), null);
+    assert.equal(validateTrack({ id: 42, title: 'Numeric ID' }).id, '42');
+
+    // validateStreamSource preserves finite past expiresAt > 0
+    const pastTs = 1000;
+    const expiredStream = validateStreamSource({
+      url: 'https://cdn.example.com/a.mp3',
+      expiresAt: pastTs,
+    });
+    assert.equal(expiredStream.expiresAt, pastTs);
+
+    // validateLyricsPayload clamps negative word times consistently (endTime >= time >= 0)
+    const lyrics = validateLyricsPayload({
+      lines: [
+        {
+          time: -100,
+          text: 'hi',
+          words: [{ time: -500, endTime: -100, text: 'hi' }],
+        },
+      ],
+    });
+    assert.equal(lyrics.lines[0].time, 0);
+    assert.equal(lyrics.lines[0].words[0].time, 0);
+    assert.equal(lyrics.lines[0].words[0].endTime, 0);
+
+    // serializePluginError produces structuredClone-safe details even with circular/function/Error values
+    const circular = { ok: 1, fn: () => {}, err: new Error('boom') };
+    circular.self = circular;
+    const ser = serializePluginError(new PluginError('NETWORK_ERROR', 'net fail', circular));
+    const cloned = structuredClone(ser);
+    assert.equal(cloned.details.ok, 1);
+    assert.equal(cloned.details.self, '[Circular]');
+    assert.equal(cloned.details.err.message, 'boom');
+    assert.equal('fn' in cloned.details, false);
   });
 });

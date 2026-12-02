@@ -405,7 +405,7 @@ export interface PluginContext {
       init?: {
         method?: string;
         headers?: Record<string, string>;
-        body?: string | Uint8Array;
+        body?: string | Uint8Array | ArrayBufferView | ArrayBuffer;
         timeoutMs?: number;
         signal?: AbortSignal;
       }
@@ -483,7 +483,10 @@ export interface PluginContext {
     readText(relPath: string): Promise<string | null>;
     writeText(relPath: string, content: string): Promise<void>;
     readBytes(relPath: string): Promise<Uint8Array | null>;
-    writeBytes(relPath: string, data: Uint8Array): Promise<void>;
+    writeBytes(
+      relPath: string,
+      data: Uint8Array | ArrayBufferView | ArrayBuffer | string
+    ): Promise<void>;
     delete(relPath: string): Promise<boolean>;
     list(relDir?: string): Promise<PluginFileEntry[]>;
   };
@@ -505,11 +508,11 @@ export interface MusicSourceMethods {
   getAlbumTracks?(
     albumId: string,
     opts: { signal?: AbortSignal }
-  ): Promise<{ album: PluginAlbum; tracks: PluginTrack[] }>;
+  ): Promise<{ album: PluginAlbum | null; tracks: PluginTrack[] }>;
   getPlaylistTracks?(
     playlistId: string,
     opts: { page: number; pageSize: number; signal?: AbortSignal }
-  ): Promise<{ playlist: PluginPlaylist; tracks: PageResult<PluginTrack> }>;
+  ): Promise<{ playlist: PluginPlaylist | null; tracks: PageResult<PluginTrack> }>;
   getHomeSections?(opts: { signal?: AbortSignal }): Promise<BrowseSection[]>;
   getUserPlaylists?(opts: { signal?: AbortSignal }): Promise<PluginPlaylist[]>;
   getUserAlbums?(opts: { signal?: AbortSignal }): Promise<PluginAlbum[]>;
@@ -603,7 +606,7 @@ export declare function parseTrackUri(uri: string): { pluginId: string; trackId:
 export declare function formatMediaUrl(pluginId: string, trackId: string): string;
 export declare function parseMediaUrl(
   rawUrl: string
-): { pluginId: string; trackId: string; quality?: string } | null;
+): { pluginId: string; trackId: string; quality?: AudioQuality } | null;
 
 export declare function validateManifest(raw: unknown): {
   valid: boolean;

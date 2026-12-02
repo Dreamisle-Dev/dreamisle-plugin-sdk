@@ -1,6 +1,12 @@
-import { MEDIA_URI_SCHEME, PLUGIN_ID_REGEX, TRACK_URI_SCHEME } from './constants.js';
+import {
+  AUDIO_QUALITIES,
+  MEDIA_URI_SCHEME,
+  PLUGIN_ID_REGEX,
+  TRACK_URI_SCHEME,
+} from './constants.js';
 
 const MAX_TRACK_ID_LENGTH = 512;
+const QUALITY_SET = new Set(AUDIO_QUALITIES);
 
 export function isValidPluginId(pluginId) {
   return typeof pluginId === 'string' && PLUGIN_ID_REGEX.test(pluginId);
@@ -85,7 +91,8 @@ export function parseMediaUrl(rawUrl) {
     if (!isValidPluginId(pluginId) || !encodedTrackId) return null;
     const trackId = decodeURIComponent(encodedTrackId);
     if (!isValidTrackId(trackId)) return null;
-    const quality = parsed.searchParams.get('q') || undefined;
+    const rawQuality = parsed.searchParams.get('q');
+    const quality = rawQuality && QUALITY_SET.has(rawQuality) ? rawQuality : undefined;
     return { pluginId, trackId, quality };
   } catch {
     return null;

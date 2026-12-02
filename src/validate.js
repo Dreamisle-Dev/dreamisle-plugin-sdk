@@ -15,6 +15,67 @@ const SAFE_SLUG_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$/;
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const HOST_PATTERN_RE = /^(\*|\*\.[a-z0-9-]+(?:\.[a-z0-9-]+)+|[a-z0-9-]+(?:\.[a-z0-9-]+)*)$/i;
 
+function isValidIpv4Literal(raw) {
+  const parts = raw.split('.');
+  if (parts.length !== 4) return false;
+  for (const part of parts) {
+    if (!/^(?:0|[1-9]\d{0,2})$/.test(part)) return false;
+    const n = Number(part);
+    if (!Number.isInteger(n) || n < 0 || n > 255) return false;
+  }
+  return true;
+}
+
+function isValidIpv6Literal(raw) {
+  if (!raw || !raw.includes(':') || raw.includes('%') || raw.includes('/')) return false;
+  const doubleColonParts = raw.split('::');
+  if (doubleColonParts.length > 2) return false;
+
+  const countSide = (side) => {
+    if (!side) return 0;
+    const tokens = side.split(':');
+    let count = 0;
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      if (tok.includes('.')) {
+        if (i !== tokens.length - 1 || !isValidIpv4Literal(tok)) return -1;
+        count += 2;
+      } else {
+        if (!/^[0-9a-f]{1,4}$/i.test(tok)) return -1;
+        count += 1;
+      }
+    }
+    return count;
+  };
+
+  const left = countSide(doubleColonParts[0]);
+  if (left < 0) return false;
+  if (doubleColonParts.length === 1) return left === 8;
+  const right = countSide(doubleColonParts[1]);
+  if (right < 0) return false;
+  return left + right < 8;
+}
+
+function normalizeNetworkHostPattern(pattern) {
+  if (typeof pattern !== 'string') return null;
+  const trimmed = pattern.trim().toLowerCase();
+  if (!trimmed) return null;
+  if (HOST_PATTERN_RE.test(trimmed)) return trimmed;
+
+  const hasLeadingBracket = trimmed.startsWith('[');
+  const hasTrailingBracket = trimmed.endsWith(']');
+  if (hasLeadingBracket !== hasTrailingBracket) return null;
+  const candidate = hasLeadingBracket ? trimmed.slice(1, -1) : trimmed;
+  if (isValidIpv6Literal(candidate)) return candidate;
+  return null;
+}
+
+function normalizeEntityId(rawId) {
+  if (typeof rawId === 'string') return rawId.trim();
+  if (typeof rawId === 'number' && Number.isFinite(rawId)) return String(rawId);
+  return '';
+}
+
 function trimString(val, maxLen = 500) {
   if (typeof val !== 'string') return '';
   return val.trim().slice(0, maxLen);
@@ -170,12 +231,14 @@ export function validateManifest(raw) {
   }
 
   const entry = typeof raw.entry === 'string' ? raw.entry.trim() : '';
+  const entrySegments = entry.replace(/\\/g, '/').split('/');
   if (
     !entry ||
-    entry.includes('..') ||
+    entry.includes('\0') ||
     entry.startsWith('/') ||
     entry.startsWith('\\') ||
-    /^[a-zA-Z]:/.test(entry)
+    /^[a-zA-Z]:/.test(entry) ||
+    entrySegments.some((seg) => seg === '..')
   ) {
     errors.push('entry must be a safe relative path (e.g. ./index.js)');
   }
@@ -194,18 +257,27 @@ export function validateManifest(raw) {
     }
   }
 
-  const rawPerm = raw.permissions && typeof raw.permissions === 'object' ? raw.permissions : {};
+  if (
+    raw.permissions !== undefined &&
+    (!raw.permissions || typeof raw.permissions !== 'object' || Array.isArray(raw.permissions))
+  ) {
+    errors.push('permissions must be an object');
+  }
+  const rawPerm =
+    raw.permissions && typeof raw.permissions === 'object' && !Array.isArray(raw.permissions)
+      ? raw.permissions
+      : {};
   const network = [];
   if (rawPerm.network !== undefined) {
     if (!Array.isArray(rawPerm.network)) {
       errors.push('permissions.network must be an array of host patterns');
     } else {
       for (const pattern of rawPerm.network) {
-        if (typeof pattern !== 'string' || !HOST_PATTERN_RE.test(pattern.trim())) {
+        const clean = normalizeNetworkHostPattern(pattern);
+        if (!clean) {
           errors.push(`Invalid network host pattern: ${String(pattern)}`);
-        } else {
-          const clean = pattern.trim().toLowerCase();
-          if (!network.includes(clean)) network.push(clean);
+        } else if (!network.includes(clean)) {
+          network.push(clean);
         }
       }
     }
@@ -321,7 +393,7 @@ export function validateManifest(raw) {
 
 export function validateTrack(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const id = typeof raw.id === 'string' ? raw.id.trim() : String(raw.id ?? '').trim();
+  const id = normalizeEntityId(raw.id);
   if (!isValidTrackId(id)) return null;
   const title = trimString(raw.title, 500);
   if (!title) return null;
@@ -348,7 +420,7 @@ export function validateTrack(raw) {
 
 export function validateAlbum(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const id = typeof raw.id === 'string' ? raw.id.trim() : String(raw.id ?? '').trim();
+  const id = normalizeEntityId(raw.id);
   if (!isValidTrackId(id)) return null;
   const title = trimString(raw.title, 500);
   if (!title) return null;
@@ -365,7 +437,7 @@ export function validateAlbum(raw) {
 
 export function validatePlaylist(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const id = typeof raw.id === 'string' ? raw.id.trim() : String(raw.id ?? '').trim();
+  const id = normalizeEntityId(raw.id);
   if (!isValidTrackId(id)) return null;
   const title = trimString(raw.title, 500);
   if (!title) return null;
@@ -396,7 +468,7 @@ export function validateStreamSource(raw) {
       Number.isInteger(raw.bitsPerSample) && raw.bitsPerSample > 0 ? raw.bitsPerSample : undefined,
     codec: sanitizeOptionalString(raw.codec, 64) || undefined,
     expiresAt:
-      Number.isFinite(raw.expiresAt) && raw.expiresAt > Date.now() ? raw.expiresAt : undefined,
+      Number.isFinite(raw.expiresAt) && raw.expiresAt > 0 ? Math.round(raw.expiresAt) : undefined,
   };
 }
 
@@ -449,11 +521,14 @@ export function validateLyricsPayload(raw) {
                 Number.isFinite(w.endTime) &&
                 typeof w.text === 'string'
             )
-            .map((w) => ({
-              time: Math.max(0, Math.round(w.time)),
-              endTime: Math.max(Math.round(w.time), Math.round(w.endTime)),
-              text: w.text,
-            }));
+            .map((w) => {
+              const safeTime = Math.max(0, Math.round(w.time));
+              return {
+                time: safeTime,
+                endTime: Math.max(safeTime, Math.round(w.endTime)),
+                text: w.text,
+              };
+            });
           if (words.length > 0) entry.words = words;
         }
         return entry;
