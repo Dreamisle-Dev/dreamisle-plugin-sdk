@@ -26,7 +26,7 @@ import definePlugin, {
   validatePlaylist,
   validateStreamSource,
   validateTrack,
-} from '../src/index.js';
+} from '../dist/index.js';
 
 describe('URI helpers', () => {
   it('formats and parses dream-track:// URIs including reserved characters', () => {

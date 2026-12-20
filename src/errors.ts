@@ -1,10 +1,26 @@
-import { ERROR_CODES } from './constants.js';
+import { ERROR_CODES, type PluginErrorCode } from './constants.js';
 
-const ERROR_CODE_SET = new Set(ERROR_CODES);
+export type { PluginErrorCode };
+
+export interface SerializedPluginError {
+  isPluginError: boolean;
+  code: PluginErrorCode;
+  message: string;
+  details?: unknown;
+}
+
+const ERROR_CODE_SET: ReadonlySet<string> = new Set(ERROR_CODES);
+
+function isPluginErrorCode(value: unknown): value is PluginErrorCode {
+  return typeof value === 'string' && ERROR_CODE_SET.has(value);
+}
 
 export class PluginError extends Error {
-  constructor(code, message, details = undefined) {
-    const normalizedCode = ERROR_CODE_SET.has(code) ? code : 'INTERNAL_ERROR';
+  code: PluginErrorCode;
+  details?: unknown;
+
+  constructor(code: PluginErrorCode, message?: string, details: unknown = undefined) {
+    const normalizedCode: PluginErrorCode = isPluginErrorCode(code) ? code : 'INTERNAL_ERROR';
     super(typeof message === 'string' && message.length > 0 ? message : normalizedCode);
     this.name = 'PluginError';
     this.code = normalizedCode;
@@ -14,7 +30,11 @@ export class PluginError extends Error {
 
 const FORBIDDEN_DETAIL_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-function sanitizeDetailsValue(value, depth = 0, seen = new WeakSet()) {
+function sanitizeDetailsValue(
+  value: unknown,
+  depth = 0,
+  seen: WeakSet<object> = new WeakSet()
+): unknown {
   if (value === undefined) return undefined;
   if (value === null || typeof value === 'boolean') return value;
   if (typeof value === 'number') return Number.isFinite(value) ? value : String(value);
@@ -27,12 +47,13 @@ function sanitizeDetailsValue(value, depth = 0, seen = new WeakSet()) {
   }
 
   if (value instanceof Error) {
-    const errObj = {
+    const errWithCode = value as Error & { code?: unknown };
+    const errObj: { name: string; message: string; code?: string } = {
       name: typeof value.name === 'string' ? value.name.slice(0, 128) : 'Error',
       message: typeof value.message === 'string' ? value.message.slice(0, 2000) : String(value),
     };
-    if (typeof value.code === 'string' && value.code) {
-      errObj.code = value.code.slice(0, 128);
+    if (typeof errWithCode.code === 'string' && errWithCode.code) {
+      errObj.code = errWithCode.code.slice(0, 128);
     }
     return errObj;
   }
@@ -42,7 +63,7 @@ function sanitizeDetailsValue(value, depth = 0, seen = new WeakSet()) {
     seen.add(value);
     try {
       if (Array.isArray(value)) {
-        const out = [];
+        const out: unknown[] = [];
         const limit = Math.min(value.length, 50);
         for (let i = 0; i < limit; i++) {
           const item = sanitizeDetailsValue(value[i], depth + 1, seen);
@@ -50,7 +71,7 @@ function sanitizeDetailsValue(value, depth = 0, seen = new WeakSet()) {
         }
         return out;
       }
-      const out = {};
+      const out: Record<string, unknown> = {};
       let count = 0;
       for (const [k, v] of Object.entries(value)) {
         if (count >= 50) break;
@@ -70,7 +91,7 @@ function sanitizeDetailsValue(value, depth = 0, seen = new WeakSet()) {
   return undefined;
 }
 
-export function serializePluginError(err) {
+export function serializePluginError(err: unknown): SerializedPluginError {
   if (err instanceof PluginError) {
     const details = sanitizeDetailsValue(err.details);
     return {
@@ -81,12 +102,13 @@ export function serializePluginError(err) {
     };
   }
   if (err && typeof err === 'object') {
-    const code = ERROR_CODE_SET.has(err.code) ? err.code : 'INTERNAL_ERROR';
-    const details = sanitizeDetailsValue(err.details);
+    const obj = err as Record<string, unknown>;
+    const code: PluginErrorCode = isPluginErrorCode(obj.code) ? obj.code : 'INTERNAL_ERROR';
+    const details = sanitizeDetailsValue(obj.details);
     return {
-      isPluginError: Boolean(err.isPluginError || ERROR_CODE_SET.has(err.code)),
+      isPluginError: Boolean(obj.isPluginError || isPluginErrorCode(obj.code)),
       code,
-      message: typeof err.message === 'string' && err.message ? err.message : String(err),
+      message: typeof obj.message === 'string' && obj.message ? obj.message : String(err),
       ...(details !== undefined ? { details } : {}),
     };
   }
@@ -97,7 +119,7 @@ export function serializePluginError(err) {
   };
 }
 
-export function deserializePluginError(payload) {
+export function deserializePluginError(payload: SerializedPluginError): PluginError {
   if (!payload || typeof payload !== 'object') {
     return new PluginError('INTERNAL_ERROR', 'Unknown plugin error');
   }

@@ -10,32 +10,36 @@
   },
   "exports": {
     ".": {
-      "types": "./types/index.d.ts",
-      "import": "./src/index.js"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
     },
     "./uri": {
-      "types": "./types/index.d.ts",
-      "import": "./src/uri.js"
+      "types": "./dist/uri.d.ts",
+      "import": "./dist/uri.js"
     },
     "./validate": {
-      "types": "./types/index.d.ts",
-      "import": "./src/validate.js"
+      "types": "./dist/validate.d.ts",
+      "import": "./dist/validate.js"
     },
     "./errors": {
-      "types": "./types/index.d.ts",
-      "import": "./src/errors.js"
+      "types": "./dist/errors.d.ts",
+      "import": "./dist/errors.js"
     }
   },
-  "types": "./types/index.d.ts",
+  "types": "./dist/index.d.ts",
   "files": [
-    "src",
-    "types",
+    "dist",
     "README.md",
     "README.en.md",
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
   },
   "keywords": [
     "dreamisle",

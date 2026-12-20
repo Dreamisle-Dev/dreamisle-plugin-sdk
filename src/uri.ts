@@ -3,16 +3,23 @@ import {
   MEDIA_URI_SCHEME,
   PLUGIN_ID_REGEX,
   TRACK_URI_SCHEME,
+  type AudioQuality,
 } from './constants.js';
 
-const MAX_TRACK_ID_LENGTH = 512;
-const QUALITY_SET = new Set(AUDIO_QUALITIES);
+export type { AudioQuality };
 
-export function isValidPluginId(pluginId) {
+const MAX_TRACK_ID_LENGTH = 512;
+const QUALITY_SET: ReadonlySet<string> = new Set(AUDIO_QUALITIES);
+
+function isAudioQuality(value: unknown): value is AudioQuality {
+  return typeof value === 'string' && QUALITY_SET.has(value);
+}
+
+export function isValidPluginId(pluginId: unknown): pluginId is string {
   return typeof pluginId === 'string' && PLUGIN_ID_REGEX.test(pluginId);
 }
 
-export function isValidTrackId(trackId) {
+export function isValidTrackId(trackId: unknown): trackId is string {
   return (
     typeof trackId === 'string' &&
     trackId.length > 0 &&
@@ -24,7 +31,7 @@ export function isValidTrackId(trackId) {
 /**
  * Format a canonical Dreamisle plugin track URI: `dream-track://<pluginId>/<encodedTrackId>`.
  */
-export function formatTrackUri(pluginId, trackId) {
+export function formatTrackUri(pluginId: string, trackId: string): string {
   if (!isValidPluginId(pluginId)) {
     throw new TypeError(`Invalid pluginId: ${String(pluginId)}`);
   }
@@ -37,14 +44,14 @@ export function formatTrackUri(pluginId, trackId) {
 /**
  * Quick check whether a string is a Dreamisle plugin track URI.
  */
-export function isTrackUri(value) {
+export function isTrackUri(value: unknown): value is string {
   return typeof value === 'string' && value.startsWith(`${TRACK_URI_SCHEME}//`);
 }
 
 /**
  * Parse a `dream-track://<pluginId>/<encodedTrackId>` URI. Returns `null` if malformed.
  */
-export function parseTrackUri(uri) {
+export function parseTrackUri(uri: string): { pluginId: string; trackId: string } | null {
   if (!isTrackUri(uri)) return null;
   const rest = uri.slice(`${TRACK_URI_SCHEME}//`.length);
   const slashIdx = rest.indexOf('/');
@@ -54,7 +61,7 @@ export function parseTrackUri(uri) {
   const encodedTrackId = rest.slice(slashIdx + 1);
   if (!isValidPluginId(pluginId) || encodedTrackId.includes('/')) return null;
 
-  let trackId;
+  let trackId: string;
   try {
     trackId = decodeURIComponent(encodedTrackId);
   } catch {
@@ -67,7 +74,7 @@ export function parseTrackUri(uri) {
 /**
  * Format a main-process proxied audio URL: `dream-media://audio/<pluginId>/<encodedTrackId>`.
  */
-export function formatMediaUrl(pluginId, trackId) {
+export function formatMediaUrl(pluginId: string, trackId: string): string {
   if (!isValidPluginId(pluginId)) {
     throw new TypeError(`Invalid pluginId: ${String(pluginId)}`);
   }
@@ -80,7 +87,9 @@ export function formatMediaUrl(pluginId, trackId) {
 /**
  * Parse a `dream-media://audio/<pluginId>/<encodedTrackId>` URL. Returns `null` if malformed.
  */
-export function parseMediaUrl(rawUrl) {
+export function parseMediaUrl(
+  rawUrl: string
+): { pluginId: string; trackId: string; quality?: AudioQuality } | null {
   if (typeof rawUrl !== 'string' || !rawUrl.startsWith(`${MEDIA_URI_SCHEME}//`)) return null;
   try {
     const parsed = new URL(rawUrl);
@@ -92,7 +101,7 @@ export function parseMediaUrl(rawUrl) {
     const trackId = decodeURIComponent(encodedTrackId);
     if (!isValidTrackId(trackId)) return null;
     const rawQuality = parsed.searchParams.get('q');
-    const quality = rawQuality && QUALITY_SET.has(rawQuality) ? rawQuality : undefined;
+    const quality = rawQuality && isAudioQuality(rawQuality) ? rawQuality : undefined;
     return { pluginId, trackId, quality };
   } catch {
     return null;
